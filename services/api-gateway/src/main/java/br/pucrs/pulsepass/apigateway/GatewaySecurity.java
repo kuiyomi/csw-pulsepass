@@ -25,6 +25,7 @@ public class GatewaySecurity {
         return http.csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(a -> a.pathMatchers(HttpMethod.GET, "/api/inventory/events", "/api/inventory/events/*", "/actuator/health").permitAll()
                         .pathMatchers("/api/inventory/reservations/**").denyAll()
+                        .pathMatchers(HttpMethod.POST, "/api/tickets/validate").hasRole("OPERADOR")
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(r -> r.bearerTokenConverter(exchange -> {
                     var resolver = new org.springframework.security.oauth2.server.resource.web.server.authentication.ServerBearerTokenAuthenticationConverter();

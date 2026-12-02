@@ -25,10 +25,15 @@ public class DomainEvents {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(String type, UUID aggregate, Map<String,?> payload) {
+        record(type, aggregate, 1, payload);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void record(String type, UUID aggregate, int version, Map<String,?> payload) {
         UUID id = UUID.randomUUID();
         try {
             String envelope = json.writeValueAsString(Map.of("eventId", id, "eventType", type,
-                    "occurredAt", Instant.now().toString(), "aggregateId", aggregate, "version", 1, "payload", payload));
+                    "occurredAt", Instant.now().toString(), "aggregateId", aggregate, "version", version, "payload", payload));
             db.execute((ConnectionCallback<Void>) connection -> {
                 outbox.append(connection, new Outbox.Event(id, type, aggregate, envelope));
                 return null;

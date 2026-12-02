@@ -165,6 +165,14 @@ services:
     build:
       context: .
       args: {MODULE: ticket-service}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres/tickets
+      SPRING_DATASOURCE_USERNAME: tickets
+      SPRING_DATASOURCE_PASSWORD: ${SERVICE_DB_PASSWORD}
+      TICKET_SIGNING_SECRET: ${TICKET_SIGNING_SECRET:-pulsepass-local-ticket-secret-demo-only}
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
     healthcheck:
       test: [CMD-SHELL, "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q 200'"]
       interval: 15s

@@ -173,10 +173,29 @@ public class Checkout {
             expire(id,user,(UUID)row.get("event_id"));return finish(attempt,409,problem(409,"Reserva expirada."));
         }
         Instant now=Instant.now();
+        UUID eventId=(UUID)row.get("event_id");
         db.update("UPDATE purchase_order SET status='PAGO',paid_at=?,card_suffix=? WHERE id=?",Timestamp.from(now),suffix,id);
-        events.record("order.paid",id,Map.of("pedidoId",id,"usuarioId",user,"eventoId",row.get("event_id"),"total",row.get("total"),
-                "itens",decode((String)row.get("items")),"pagoEm",now.toString()));
+        var paidPayload=new HashMap<String,Object>();
+        paidPayload.put("pedidoId",id);
+        paidPayload.put("usuarioId",user);
+        paidPayload.put("eventoId",eventId);
+        paidPayload.put("total",row.get("total"));
+        paidPayload.put("itens",decode((String)row.get("items")));
+        paidPayload.put("pagoEm",now.toString());
+        String email=jwt.getClaimAsString("email");
+        if(email!=null && !email.isBlank()) paidPayload.put("titularEmail",email);
+        JsonNode eventInfo=fetchEventInfo(eventId);
+        if(eventInfo!=null) {
+            if(eventInfo.hasNonNull("nome")) paidPayload.put("eventoNome",eventInfo.get("nome").asText());
+            if(eventInfo.hasNonNull("dataHora")) paidPayload.put("dataHora",eventInfo.get("dataHora").asText());
+            if(eventInfo.hasNonNull("local")) paidPayload.put("local",eventInfo.get("local").asText());
+        }
+        events.record("order.paid",id,2,paidPayload);
         return finish(attempt,200,Map.of("id",id,"status","PAGO","pagoEm",now.toString()));
+    }
+    private JsonNode fetchEventInfo(UUID eventId) {
+        try {return inventory.get().uri("/events/{id}",eventId).retrieve().body(JsonNode.class);}
+        catch(Exception ex){return null;}
     }
     private void lockOrder(UUID id) {
         db.query("SELECT pg_advisory_xact_lock(hashtextextended(?,1))", rs -> {}, id.toString());

@@ -5,8 +5,7 @@ Projeto acadêmico PUCRS - Construção de Software 2026/2. **Todo código é es
 A arquitetura é a descrita em `docs/pacote-2/` e `docs/c4/` (fonte de verdade). Em caso de conflito entre código e docs, PARE e pergunte.
 
 ## Escopo atual
-Estamos construindo o **checkpoint (release R1, Pacote 3)**. Escopo em `docs/specs/scope-r1.md`.
-Histórias R2 (ingressos/PDF/QR, e-mail, telemetria, painéis, carga) NÃO devem ser implementadas ainda, a menos que o prompt peça.
+Estamos construindo o **produto completo (release R2, Pacote 4)**. R1 já está integrado. Escopo e critérios: `docs/specs/scope-r2.md`, `docs/specs/acceptance-r2.md`, `api-ticket.md`, `api-analytics.md`, `api-r2-extensions.md`. Prompts: `docs/ai-process/PROMPTS-R2.md`.
 
 ## Stack (decisões fixas; alterar só via ADR em docs/adr/)
 - Backend: Java 21, Spring Boot 3.x, Maven multi-módulo (monorepo), Flyway

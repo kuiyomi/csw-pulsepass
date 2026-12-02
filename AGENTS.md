@@ -63,6 +63,7 @@ Cada serviço usa arquitetura hexagonal: `adapter.in` (controllers, consumers) -
 5. Ao final, escreva um resumo para o `docs/ai-process/LOG.md` (o humano cola): objetivo, o que foi gerado, decisões, pendências.
 6. Nunca invente dependências ou versões: verifique no pom/package.json; em dúvida, pergunte.
 7. Não faça push em `main`/`develop`; trabalhe na branch de feature atual.
+8. Antes de todo commit, rode `./mvnw -q spotless:apply` e, no frontend, `npm run format`; o CI reprova código fora do formato.
 
 ## Economia de contexto e de tokens
 - Leia SOMENTE o que o prompt e a spec citam. Não varra o repositório nem leia PDFs, `docs/pacote-*` ou `docs/c4/*.png`; as specs em `docs/specs/*.md` são suficientes.

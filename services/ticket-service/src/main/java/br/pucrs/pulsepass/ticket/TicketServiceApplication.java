@@ -11,7 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Import({DomainEvents.class, KafkaRetries.class})
 @SpringBootApplication
 public class TicketServiceApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(TicketServiceApplication.class, args);
-    }
+  public static void main(String[] args) {
+    SpringApplication.run(TicketServiceApplication.class, args);
+  }
 }

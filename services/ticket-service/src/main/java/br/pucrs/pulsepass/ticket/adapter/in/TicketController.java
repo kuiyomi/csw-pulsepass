@@ -26,55 +26,56 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/tickets")
 public class TicketController {
-    public record ValidateRequest(String token) {}
+  public record ValidateRequest(String token) {}
 
-    private final TicketService service;
+  private final TicketService service;
 
-    public TicketController(TicketService service) {
-        this.service = service;
+  public TicketController(TicketService service) {
+    this.service = service;
+  }
+
+  @GetMapping
+  @PreAuthorize("hasRole('CLIENTE')")
+  public List<TicketSummary> list(@AuthenticationPrincipal Jwt jwt) {
+    return service.listForUser(UUID.fromString(jwt.getSubject()));
+  }
+
+  @PostMapping("/validate")
+  @PreAuthorize("hasRole('OPERADOR')")
+  public ResponseEntity<Map<String, Object>> validate(@RequestBody ValidateRequest request) {
+    ValidationResult result = service.validate(request == null ? null : request.token());
+    if (result instanceof ValidationResult.Valid v) {
+      var body = new LinkedHashMap<String, Object>();
+      body.put("valido", true);
+      body.put("ingressoId", v.ingressoId());
+      body.put("evento", v.evento());
+      body.put("setor", v.setor());
+      body.put("fileira", v.fileira());
+      body.put("numero", v.numero());
+      return ResponseEntity.ok(body);
     }
+    var used = (ValidationResult.AlreadyUsed) result;
+    var body = new LinkedHashMap<String, Object>();
+    body.put("valido", false);
+    body.put("motivo", "JA_UTILIZADO");
+    body.put("utilizadoEm", used.utilizadoEm());
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+  }
 
-    @GetMapping
-    @PreAuthorize("hasRole('CLIENTE')")
-    public List<TicketSummary> list(@AuthenticationPrincipal Jwt jwt) {
-        return service.listForUser(UUID.fromString(jwt.getSubject()));
-    }
+  @ExceptionHandler(InvalidTicketTokenException.class)
+  public ResponseEntity<ProblemDetail> invalidToken(InvalidTicketTokenException ex) {
+    var problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
 
-    @PostMapping("/validate")
-    @PreAuthorize("hasRole('OPERADOR')")
-    public ResponseEntity<Map<String, Object>> validate(@RequestBody ValidateRequest request) {
-        ValidationResult result = service.validate(request == null ? null : request.token());
-        if (result instanceof ValidationResult.Valid v) {
-            var body = new LinkedHashMap<String, Object>();
-            body.put("valido", true);
-            body.put("ingressoId", v.ingressoId());
-            body.put("evento", v.evento());
-            body.put("setor", v.setor());
-            body.put("fileira", v.fileira());
-            body.put("numero", v.numero());
-            return ResponseEntity.ok(body);
-        }
-        var used = (ValidationResult.AlreadyUsed) result;
-        var body = new LinkedHashMap<String, Object>();
-        body.put("valido", false);
-        body.put("motivo", "JA_UTILIZADO");
-        body.put("utilizadoEm", used.utilizadoEm());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
-    }
-
-    @ExceptionHandler(InvalidTicketTokenException.class)
-    public ResponseEntity<ProblemDetail> invalidToken(InvalidTicketTokenException ex) {
-        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(problem);
-    }
-
-    @ExceptionHandler(TicketNotFoundException.class)
-    public ResponseEntity<ProblemDetail> notFound(TicketNotFoundException ex) {
-        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(problem);
-    }
+  @ExceptionHandler(TicketNotFoundException.class)
+  public ResponseEntity<ProblemDetail> notFound(TicketNotFoundException ex) {
+    var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
 }

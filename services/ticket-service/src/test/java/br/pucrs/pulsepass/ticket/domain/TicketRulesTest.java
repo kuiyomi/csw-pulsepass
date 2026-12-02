@@ -35,6 +35,7 @@ class TicketRulesTest {
             SECRET);
 
     assertNotNull(ticket.id());
+    assertEquals(ticket.id().toString().substring(0, 8).toUpperCase(), ticket.shortCode());
     assertEquals(TicketStatus.EMITIDO, ticket.status());
     assertEquals(emitidoEm.truncatedTo(ChronoUnit.MILLIS), ticket.emitidoEm());
     assertNull(ticket.utilizadoEm());

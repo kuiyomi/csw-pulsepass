@@ -39,6 +39,12 @@ public class TicketService {
     record AlreadyUsed(Instant utilizadoEm) implements ValidationResult {}
   }
 
+  public sealed interface PdfResult permits PdfResult.Ready, PdfResult.Pending {
+    record Ready(byte[] content) implements PdfResult {}
+
+    record Pending() implements PdfResult {}
+  }
+
   public static class TicketNotFoundException extends RuntimeException {
     public TicketNotFoundException(UUID id) {
       super("Ingresso não encontrado: " + id);
@@ -213,6 +219,15 @@ public class TicketService {
         db.queryForObject(
             "SELECT utilizado_em FROM ingresso WHERE id = ?", Timestamp.class, ticketId);
     return new ValidationResult.AlreadyUsed(usedAt == null ? null : usedAt.toInstant());
+  }
+
+  public PdfResult getPdfForOwner(UUID ticketId, UUID usuarioId) {
+    var rows = db.queryForList("SELECT usuario_id, pdf FROM ingresso WHERE id = ?", ticketId);
+    if (rows.isEmpty() || !usuarioId.equals(rows.getFirst().get("usuario_id"))) {
+      throw new TicketNotFoundException(ticketId);
+    }
+    byte[] pdf = (byte[]) rows.getFirst().get("pdf");
+    return pdf == null ? new PdfResult.Pending() : new PdfResult.Ready(pdf);
   }
 
   private static String optionalText(JsonNode node, String field) {

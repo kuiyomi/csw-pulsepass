@@ -67,4 +67,9 @@ public record Ticket(
         issuedAt,
         null);
   }
+
+  /** Código curto legível para impressão e conferência rápida no ingresso. */
+  public String shortCode() {
+    return id.toString().substring(0, 8).toUpperCase();
+  }
 }

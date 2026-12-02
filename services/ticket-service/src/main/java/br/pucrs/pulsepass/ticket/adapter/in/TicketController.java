@@ -1,6 +1,7 @@
 package br.pucrs.pulsepass.ticket.adapter.in;
 
 import br.pucrs.pulsepass.ticket.application.TicketService;
+import br.pucrs.pulsepass.ticket.application.TicketService.PdfResult;
 import br.pucrs.pulsepass.ticket.application.TicketService.TicketNotFoundException;
 import br.pucrs.pulsepass.ticket.application.TicketService.TicketSummary;
 import br.pucrs.pulsepass.ticket.application.TicketService.ValidationResult;
@@ -9,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -18,6 +20,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,6 +41,25 @@ public class TicketController {
   @PreAuthorize("hasRole('CLIENTE')")
   public List<TicketSummary> list(@AuthenticationPrincipal Jwt jwt) {
     return service.listForUser(UUID.fromString(jwt.getSubject()));
+  }
+
+  @GetMapping("/{id}/pdf")
+  @PreAuthorize("hasRole('CLIENTE')")
+  public ResponseEntity<?> downloadPdf(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+    PdfResult result = service.getPdfForOwner(id, UUID.fromString(jwt.getSubject()));
+    if (result instanceof PdfResult.Ready ready) {
+      return ResponseEntity.ok()
+          .contentType(MediaType.APPLICATION_PDF)
+          .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"ingresso-" + id + ".pdf\"")
+          .body(ready.content());
+    }
+    var problem =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT, "PDF do ingresso ainda está sendo gerado.");
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .header(HttpHeaders.RETRY_AFTER, "2")
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
   }
 
   @PostMapping("/validate")

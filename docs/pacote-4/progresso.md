@@ -2,7 +2,7 @@
 
 | Etapa | Branch | Estado | PR | Observações |
 |---|---|---|---|---|
-| Q4 | feature/analytics-core | em andamento | - | analytics-service; sem PR no GitHub até 02/12/2026 |
+| Q4 | feature/analytics-core | PR aberto | [#12](https://github.com/kuiyomi/csw-pulsepass/pull/12) | analytics-service |
 | Q5 | feature/observability | pendente | - | Métricas operacionais e painel em tempo real |
 | Q6a | feature/front-tickets | pendente | - | Tela Meus ingressos e checkout em tempo real |
 | Q6b | feature/front-operator | pendente | - | Tela do operador para validar ingresso |

@@ -146,6 +146,18 @@ public class TicketService {
                         }
                       }
 
+                      try (var insertNotif =
+                          tx.prepareStatement(
+                              """
+                              INSERT INTO notificacao(id, pedido_id, canal, status, tentativas)
+                              VALUES (?, ?, 'EMAIL', 'PENDENTE', 0)
+                              ON CONFLICT (pedido_id, canal) DO NOTHING
+                              """)) {
+                        insertNotif.setObject(1, UUID.randomUUID());
+                        insertNotif.setObject(2, pedidoId);
+                        insertNotif.executeUpdate();
+                      }
+
                       events.record(
                           "ticket.issued",
                           pedidoId,

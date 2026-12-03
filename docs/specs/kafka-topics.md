@@ -30,7 +30,10 @@ Em desenvolvimento: 1 broker, replicação 1 (produção seria 3).
 - `inventory.seats-released`: `{reservaId, eventoId, assentoIds, motivo: CANCELAMENTO|EXPIRACAO}`
 - `inventory.reservation-expired`: `{reservaId, pedidoId, eventoId, assentoIds}`
 - `order.created`: `{pedidoId, usuarioId, eventoId, total}`
-- `order.paid`: `{pedidoId, usuarioId, eventoId, itens:[{assentoId, setorNome, preco}], total, pagoEm}`
+- `order.paid`:
+  - `version: 1`: `{pedidoId, usuarioId, eventoId, itens:[{assentoId, setorNome, preco}], total, pagoEm}`
+  - `version: 2`: adiciona campos opcionais `{eventoNome, dataHora, local, titularEmail}` (retrocompatível)
+- `ticket.issued`: `{pedidoId, usuarioId, eventoId, ingressoIds}`
 - `order.expired`: `{pedidoId, usuarioId, eventoId}`
 - `iam.organizer-requested`: `{solicitacaoId, usuarioId}`; `iam.organizer-approved`: `{solicitacaoId, usuarioId, decididoPor, decididoEm}`
 

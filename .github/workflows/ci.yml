@@ -1,4 +1,4 @@
-name: Verificação do backend
+name: Verificação do PulsePass
 on:
   pull_request:
   push:
@@ -10,9 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
       - run: shellcheck infra/init-db/*.sh infra/keycloak-init/*.sh infra/kafka/*.sh
       - run: python3 -m py_compile scripts/testar-compra.py && node --check scripts/testar-telas.cjs
-  backend:
+      - run: ./mvnw --batch-mode --no-transfer-progress spotless:check
+  test-unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +53,19 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/web/package-lock.json
       - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm run build
+      - run: npm test
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   compose:
     runs-on: ubuntu-24.04
     steps:

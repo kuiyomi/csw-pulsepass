@@ -157,12 +157,13 @@ public class Checkout {
     return response(status, body, false);
   }
 
-  private JsonNode call(String path, Object body, Jwt jwt) {
+  private JsonNode call(HttpMethod method, String path, Object body, Jwt jwt) {
     if (System.currentTimeMillis() < retryAt.get())
       throw new ResponseStatusException(
           HttpStatus.SERVICE_UNAVAILABLE, "Inventário temporariamente indisponível.");
     try {
-      var request = inventory.post().uri(path).headers(h -> h.setBearerAuth(jwt.getTokenValue()));
+      var request =
+          inventory.method(method).uri(path).headers(h -> h.setBearerAuth(jwt.getTokenValue()));
       if (body != null) request.body(body);
       JsonNode result = request.retrieve().body(JsonNode.class);
       failures.set(0);
@@ -179,6 +180,10 @@ public class Checkout {
       throw new ResponseStatusException(
           HttpStatus.SERVICE_UNAVAILABLE, "Inventário indisponível; repita a tentativa.", ex);
     }
+  }
+
+  private JsonNode call(String path, Object body, Jwt jwt) {
+    return call(HttpMethod.POST, path, body, jwt);
   }
 
   @PostMapping
@@ -240,14 +245,18 @@ public class Checkout {
     items.forEach(i -> prices.add(i.required("preco").longValue()));
     var price = new OrderPrice(prices);
     var expiry = Instant.parse(reservation.required("expiraEm").asText());
+    JsonNode eventInfo = fetchEventInfo(selection.eventoId());
+    String eventName =
+        eventInfo != null && eventInfo.hasNonNull("nome") ? eventInfo.get("nome").asText() : null;
     db.update(
-        "UPDATE purchase_order SET status=?,items=?::jsonb,expires_at=?,subtotal=?,fee=?,total=? WHERE id=?",
+        "UPDATE purchase_order SET status=?,items=?::jsonb,expires_at=?,subtotal=?,fee=?,total=?,event_name=? WHERE id=?",
         OrderStatus.CRIADO.transitionTo(OrderStatus.RESERVADO).name(),
         items.toString(),
         Timestamp.from(expiry),
         price.subtotal(),
         price.fee(),
         price.total(),
+        eventName,
         id);
     events.record(
         "order.created",
@@ -268,12 +277,94 @@ public class Checkout {
     var r =
         db.queryForMap(
             """
-                SELECT id,status,expires_at AS "expiraEm",paid_at AS "pagoEm",items::text AS itens,subtotal,fee AS taxa,total
+                SELECT id,status,reason AS motivo,expires_at AS "expiraEm",paid_at AS "pagoEm",items::text AS itens,subtotal,fee AS taxa,total
                 FROM purchase_order WHERE id=?
                 """,
             id);
     r.put("itens", decode((String) r.get("itens")));
     return r;
+  }
+
+  @GetMapping
+  @PreAuthorize("hasAnyRole('CLIENTE','ADMIN')")
+  public Map<String, Object> list(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size,
+      @RequestParam(required = false) OrderStatus status,
+      @RequestParam(required = false) UUID usuarioId) {
+    if (page < 0 || size < 1 || size > 100) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Paginação inválida.");
+    }
+    boolean isAdmin = br.pucrs.pulsepass.security.RealmTokens.roles(jwt).contains("ADMIN");
+    UUID filterUser = isAdmin ? usuarioId : UUID.fromString(jwt.getSubject());
+    var where = new StringBuilder(" WHERE 1=1");
+    var params = new ArrayList<Object>();
+    if (filterUser != null) {
+      where.append(" AND user_id = ?");
+      params.add(filterUser);
+    }
+    if (status != null) {
+      where.append(" AND status = ?");
+      params.add(status.name());
+    }
+    Long total =
+        db.queryForObject(
+            "SELECT count(*) FROM purchase_order" + where, Long.class, params.toArray());
+    var queryParams = new ArrayList<Object>(params);
+    queryParams.add(size);
+    queryParams.add((long) page * size);
+    var items =
+        db.queryForList(
+            """
+            SELECT id, event_name AS "eventoNome", status, total,
+                   created_at AS "criadoEm", jsonb_array_length(items) AS "qtdIngressos"
+            FROM purchase_order
+            """
+                + where
+                + " ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
+            queryParams.toArray());
+    return Map.of("itens", items, "pagina", page, "total", total == null ? 0L : total);
+  }
+
+  @PostMapping("/{id}/cancel")
+  @Transactional
+  @PreAuthorize("hasRole('CLIENTE')")
+  public ResponseEntity<?> cancel(
+      @PathVariable UUID id,
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestHeader("Idempotency-Key") UUID key) {
+    UUID user = UUID.fromString(jwt.getSubject());
+    var attempt = begin(user, "cancel/" + id, key, "", id);
+    if (attempt.replay() != null) return attempt.replay();
+    lockOrder(id);
+    var rows =
+        db.queryForList(
+            "SELECT event_id,status FROM purchase_order WHERE id=? AND user_id=? FOR UPDATE",
+            id,
+            user);
+    if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    var row = rows.getFirst();
+    OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+    if (current == OrderStatus.EXPIRADO) {
+      return finish(attempt, 200, view(id));
+    }
+    OrderStatus next;
+    try {
+      next = current.cancel();
+    } catch (InvalidOrderTransitionException ex) {
+      return finish(
+          attempt, 409, problem(409, "Pedido não pode ser cancelado no estado " + current + "."));
+    }
+    call(HttpMethod.DELETE, "/reservations/" + id, null, jwt);
+    UUID eventId = (UUID) row.get("event_id");
+    String motivo = "CANCELADO_PELO_CLIENTE";
+    db.update("UPDATE purchase_order SET status=?,reason=? WHERE id=?", next.name(), motivo, id);
+    events.record(
+        "order.expired",
+        id,
+        Map.of("pedidoId", id, "usuarioId", user, "eventoId", eventId, "motivo", motivo));
+    return finish(attempt, 200, view(id));
   }
 
   @GetMapping("/{id}")

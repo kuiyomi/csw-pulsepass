@@ -65,6 +65,7 @@ class TicketIntegrationTest {
     registry.add("ticket.signing-secret", () -> "integration-test-secret-key-2026");
     registry.add("outbox.delay-ms", () -> "50");
     registry.add("ticket.pdf.delay-ms", () -> "60000");
+    registry.add("ticket.email.delay-ms", () -> "60000");
   }
 
   @Autowired private KafkaTemplate<String, String> kafka;

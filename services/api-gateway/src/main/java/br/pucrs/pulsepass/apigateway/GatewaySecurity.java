@@ -3,6 +3,7 @@ package br.pucrs.pulsepass.apigateway;
 import br.pucrs.pulsepass.security.RealmTokens;
 import java.time.Duration;
 import java.time.Instant;
+import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.context.annotation.*;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpMethod;
@@ -30,6 +31,8 @@ public class GatewaySecurity {
                         "/api/inventory/events",
                         "/api/inventory/events/*",
                         "/actuator/health")
+                    .permitAll()
+                    .pathMatchers(HttpMethod.POST, "/api/analytics/telemetry")
                     .permitAll()
                     .pathMatchers("/api/inventory/reservations/**")
                     .denyAll()
@@ -77,6 +80,14 @@ public class GatewaySecurity {
     return remaining.isPositive()
         ? redis.opsForValue().set("revoked:" + jwt.getId(), "1", remaining).then()
         : Mono.empty();
+  }
+
+  @Bean
+  KeyResolver ipKeyResolver() {
+    return exchange -> {
+      var addr = exchange.getRequest().getRemoteAddress();
+      return Mono.just(addr != null ? addr.getAddress().getHostAddress() : "unknown");
+    };
   }
 
   private final ReactiveStringRedisTemplate redis;
